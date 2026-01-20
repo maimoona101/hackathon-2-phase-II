@@ -77,7 +77,7 @@ const TodoPage: React.FC = () => {
 
     filtered.sort((a, b) => {
       const dir = sortOrder === 'asc' ? 1 : -1;
-      if (sortBy === 'createdAt') return dir * (new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+      if (sortBy === 'created_at') return dir * (new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
       return 0;
     });
 
