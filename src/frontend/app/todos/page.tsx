@@ -9,27 +9,28 @@ import TodoSorter from '../../components/todos/TodoSorter';
 import { Todo } from '../../types/todo';
 import { apiClient } from '../../lib/api';
 
-const TodoPage = () => {
+const TodoPage: React.FC = () => {
   const { isAuthenticated } = useAuth();
   const [todos, setTodos] = useState<Todo[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [statusFilter, setStatusFilter] = useState('all');
-  const [sortBy, setSortBy] = useState('createdAt');
+  const [loading, setLoading] = useState<boolean>(true);
+  const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [sortBy, setSortBy] = useState<string>('createdAt');
   const [sortOrder, setSortOrder] = useState<'asc' | 'desc'>('desc');
 
   useEffect(() => {
     if (isAuthenticated) {
       fetchTodos();
     }
-  }, [isAuthenticated, statusFilter, sortBy, sortOrder]);
+  }, [isAuthenticated]);
 
   const fetchTodos = async () => {
     try {
       setLoading(true);
-      const data = await apiClient.getTodos(statusFilter !== 'all' ? statusFilter : undefined);
+      const data: Todo[] = await apiClient.getTodos(); // TS ke liye type define
       setTodos(data);
-    } catch (error) {
+    } catch (error: any) {
       console.error('Failed to fetch todos:', error);
+      alert('Failed to fetch todos: ' + (error?.message || error));
     } finally {
       setLoading(false);
     }
@@ -37,38 +38,54 @@ const TodoPage = () => {
 
   const handleCreateTodo = async (title: string, description?: string, priority: string = 'medium') => {
     try {
-      const newTodo = await apiClient.createTodo(title, description, priority);
+      const newTodo: Todo = await apiClient.createTodo(title, description, priority);
       setTodos([newTodo, ...todos]);
-    } catch (error) {
+    } catch (error: any) {
       console.error('Failed to create todo:', error);
+      alert('Failed to create todo: ' + (error?.message || error));
     }
   };
 
   const handleUpdateTodo = async (id: string, updates: Partial<Todo>) => {
+    const originalTodo = todos.find(todo => todo.id === id);
+    setTodos(prev => prev.map(todo => (todo.id === id ? { ...todo, ...updates } : todo)));
+
     try {
-      const updatedTodo = await apiClient.updateTodo(id, updates);
-      setTodos(todos.map(todo => todo.id === id ? updatedTodo : todo));
-    } catch (error) {
+      const updatedTodo: Todo = await apiClient.updateTodo(id, updates);
+      setTodos(prev => prev.map(todo => (todo.id === id ? updatedTodo : todo)));
+    } catch (error: any) {
       console.error('Failed to update todo:', error);
+      if (originalTodo) setTodos(prev => prev.map(todo => (todo.id === id ? originalTodo : todo)));
+      alert('Failed to update todo: ' + (error?.message || error));
     }
   };
 
   const handleDeleteTodo = async (id: string) => {
     try {
       await apiClient.deleteTodo(id);
-      setTodos(todos.filter(todo => todo.id !== id));
-    } catch (error) {
+      setTodos(prev => prev.filter(todo => todo.id !== id));
+    } catch (error: any) {
       console.error('Failed to delete todo:', error);
+      alert('Failed to delete todo: ' + (error?.message || error));
     }
   };
 
-  if (!isAuthenticated) {
-    return <div>Please log in to access your todos.</div>;
-  }
+  const filteredAndSortedTodos = React.useMemo(() => {
+    let filtered = [...todos];
+    if (statusFilter === 'completed') filtered = filtered.filter(t => t.status === 'completed');
+    else if (statusFilter === 'pending') filtered = filtered.filter(t => t.status === 'pending');
 
-  if (loading) {
-    return <div>Loading todos...</div>;
-  }
+    filtered.sort((a, b) => {
+      const dir = sortOrder === 'asc' ? 1 : -1;
+      if (sortBy === 'createdAt') return dir * (new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+      return 0;
+    });
+
+    return filtered;
+  }, [todos, statusFilter, sortBy, sortOrder]);
+
+  if (!isAuthenticated) return <div>Please log in to access your todos.</div>;
+  if (loading) return <div>Loading todos...</div>;
 
   return (
     <div className="container mx-auto px-4 py-8">
@@ -81,7 +98,7 @@ const TodoPage = () => {
         <TodoSorter
           sortBy={sortBy}
           sortOrder={sortOrder}
-          onSortChange={(newSortBy, newSortOrder) => {
+          onSortChange={(newSortBy: string, newSortOrder: 'asc' | 'desc') => {
             setSortBy(newSortBy);
             setSortOrder(newSortOrder);
           }}
@@ -89,16 +106,11 @@ const TodoPage = () => {
       </div>
 
       <div>
-        {todos.length === 0 ? (
+        {filteredAndSortedTodos.length === 0 ? (
           <p className="text-gray-500">No todos found. Create one above!</p>
         ) : (
-          todos.map(todo => (
-            <TodoItem
-              key={todo.id}
-              todo={todo}
-              onUpdate={handleUpdateTodo}
-              onDelete={handleDeleteTodo}
-            />
+          filteredAndSortedTodos.map(todo => (
+            <TodoItem key={todo.id} todo={todo} onUpdate={handleUpdateTodo} onDelete={handleDeleteTodo} />
           ))
         )}
       </div>

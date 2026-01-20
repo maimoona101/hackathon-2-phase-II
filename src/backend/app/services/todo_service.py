@@ -53,13 +53,16 @@ class TodoService:
         # Apply limit and offset
         query = query.offset(offset).limit(limit)
 
-        return self.session.execute(query).all()
+        # Execute the query and return the results
+        statement_result = self.session.execute(query)
+        todos = statement_result.scalars().all()
+        return todos
 
     def update_todo(self, todo_id: str, todo_update: TodoUpdate, user_id: str) -> Optional[Todo]:
         """Update a specific todo for the specified user"""
         todo = self.get_todo_by_id(todo_id, user_id)
         if todo:
-            update_data = todo_update.dict(exclude_unset=True)
+            update_data = todo_update.model_dump(exclude_unset=True)
             for field, value in update_data.items():
                 setattr(todo, field, value)
 

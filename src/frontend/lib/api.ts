@@ -40,19 +40,29 @@ class ApiClient {
       headers.Authorization = `Bearer ${token}`;
     }
 
-    const response = await fetch(url, {
-      ...options,
-      headers: {
-        ...headers,
-        ...(options.headers || {}),
-      },
-    });
+    try {
+      const response = await fetch(url, {
+        ...options,
+        headers: {
+          ...headers,
+          ...(options.headers || {}),
+        },
+      });
 
-    if (!response.ok) {
-      throw new Error(`HTTP error ${response.status}`);
+      if (!response.ok) {
+        // For better debugging, include response details
+        const errorMessage = await response.text(); // Get the error response body
+        throw new Error(`HTTP error! status: ${response.status}, message: ${errorMessage}`);
+      }
+
+      return response.json();
+    } catch (error) {
+      // Handle network errors and other fetch failures
+      if (error instanceof TypeError) {
+        throw new Error(`Network error: Unable to connect to the server. Please check your connection and the API URL (${url}).`);
+      }
+      throw error;
     }
-
-    return response.json();
   }
 
   // ================= AUTH =================
@@ -121,7 +131,7 @@ class ApiClient {
     description?: string,
     priority: string = "medium",
   ) {
-    return this.request("/api/todos/", {
+    return this.request("/api/todos", {
       method: "POST",
       body: JSON.stringify({ title, description, priority }),
     });

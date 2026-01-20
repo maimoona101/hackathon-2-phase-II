@@ -27,16 +27,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    const savedToken = apiClient.getAuthToken();
+    const savedToken = localStorage.getItem('auth_token'); // ✅ read token
     if (savedToken) {
       setToken(savedToken);
+      apiClient.setAuthToken(savedToken); // optional: set header
       apiClient
         .request('/api/users/profile')
         .then((userData) => {
           setUser(userData);
         })
         .catch(() => {
-          apiClient.clearAuthToken();
+          localStorage.removeItem('auth_token');
           setToken(null);
           setUser(null);
         });
@@ -47,16 +48,13 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const login = async (email: string, password: string) => {
     const data = await apiClient.login(email, password);
     setToken(data.access_token);
+    localStorage.setItem('auth_token', data.access_token); // ✅ persist token
 
     const userData = await apiClient.request('/api/users/profile');
     setUser(userData);
   };
 
-  const register = async (
-    email: string,
-    password: string,
-    displayName?: string
-  ) => {
+  const register = async (email: string, password: string, displayName?: string) => {
     await apiClient.register(email, password, displayName);
     await login(email, password);
   };
@@ -65,6 +63,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     apiClient.logout();
     setToken(null);
     setUser(null);
+    localStorage.removeItem('auth_token'); // ✅ remove token
   };
 
   const value: AuthContextType = {
@@ -78,11 +77,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   if (loading) return null;
 
-  return (
-    <AuthContext.Provider value={value}>
-      {children}
-    </AuthContext.Provider>
-  );
+  return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth() {
